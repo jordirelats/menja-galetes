@@ -528,7 +528,11 @@ async function magatzemDe(tabId) {
   return null;
 }
 
+// Pestanyes on el document és la pàgina de verificació de Cloudflare (vegeu MG.esCasellaCloudflare).
+const verificacioCf = new Map();
+
 async function galetesResposta(det) {
+  if (det.type === "main_frame" && det.tabId >= 0) verificacioCf.set(det.tabId, MG.esPaginaVerificacioCloudflare(det.responseHeaders));
   await llest;
   if (!cfg.actiu || !cfg.falseja.galetes || det.tabId < 0) return;
   const linies = (det.responseHeaders || []).filter((h) => h.name.toLowerCase() === "set-cookie").map((h) => h.value);
@@ -598,7 +602,9 @@ async function marcaReal(lloc, tabId, recarrega) {
 
 async function detectaAntifrau(det) {
   await llest;
-  if (!cfg.actiu || det.tabId < 0 || !MG.esAntifrau(hostDe(det.url))) return;
+  if (!cfg.actiu || det.tabId < 0) return;
+  // També la casella de Cloudflare dins d'un web normal (no a la pàgina de verificació de Cloudflare).
+  if (!MG.esAntifrau(hostDe(det.url)) && !(MG.esCasellaCloudflare(det.url) && !verificacioCf.get(det.tabId))) return;
   const pt = pestanyes.get(det.tabId) || {};
   const hostSup = (pt.pendent && pt.pendent.lloc) || pt.lloc || hostDe(det.initiator || "");
   const lloc = MG.lloc(hostSup);
@@ -941,6 +947,7 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   await llest;
   const p = pestanyes.get(tabId);
   pestanyes.delete(tabId);
+  verificacioCf.delete(tabId);
   desaPestanyes();
   try { await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: ambIp([tabId + 1000]) }); } catch (e) { /* res */ }
   if (p && p.lloc) potserMenja(p.lloc);

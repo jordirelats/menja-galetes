@@ -196,7 +196,7 @@ def main():
         'user_pref("intl.locale.requested", "ca");',
         'user_pref("intl.accept_languages", "ca,es,en");',
         # Noms de prova que van al servidor local (no surt res a internet)
-        'user_pref("network.dns.localDomains", "diari.test,www.bancprova.test,www.prova.gob.es,botiga.test,'
+        'user_pref("network.dns.localDomains", "challenges.cloudflare.com,traductor.test,repte.test,diari.test,www.bancprova.test,www.prova.gob.es,botiga.test,'
         'h.online-metrix.net,empresa.test,www.instagram.com,revista.test,amagat.test,bucle.test,static.hotjar.com,us1.list-manage.com,l.facebook.com,vell.test,premsa.test,vpn.test");',
     ]))
     env = dict(os.environ, MOZ_HEADLESS="1", MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1")   # el Firefox 159 també ho demana
@@ -683,6 +683,21 @@ def main():
         time.sleep(3)
         ra15 = en_una_altra('b.storage.local.get("realAuto").then((s) => s.realAuto || [])') or []
         comprova("un anunci (un marc d'un altre web) amb contrasenya no treu la disfressa al web", "premsa.test" not in ra15, ra15)
+        # La casella de Cloudflare (Turnstile) dins d'un web normal, com DeepL: el web, sense disfressa.
+        m.ves("http://traductor.test:8775/casella-cf")
+        time.sleep(4)
+        ra16 = en_una_altra('b.storage.local.get("realAuto").then((s) => s.realAuto || [])') or []
+        comprova("casella de Cloudflare dins d'un web: el web passa a anar sense disfressa", "traductor.test" in ra16, ra16)
+        i16 = json.loads(m.js("return document.getElementById('info').textContent;"))
+        # (La primera càrrega era disfressada: si ara diu Linux, és que s'ha tornat a carregar.)
+        comprova("i es torna a carregar amb el navegador de debò", i16["platform"].startswith("Linux"), i16)
+        # La pàgina de verificació de Cloudflare (403 i «cf-mitigated: challenge»), com fwupd.org: continua disfressada.
+        m.ves("http://repte.test:8775/repte-cf")
+        time.sleep(3)
+        ra16b = en_una_altra('b.storage.local.get("realAuto").then((s) => s.realAuto || [])') or []
+        i16b = json.loads(m.js("return document.getElementById('info').textContent;"))
+        comprova("pàgina de verificació de Cloudflare: continua disfressada, sense tornar-se a carregar",
+                 "repte.test" not in ra16b and not i16b["platform"].startswith("Linux") and i16b["carrega"] == 1, [ra16b, i16b])
         # Contenidors: la galeta falsa d'una pestanya normal no es copia a un contenidor.
         m.ves("http://premsa.test:8775/simple")
         time.sleep(0.5)

@@ -16,7 +16,7 @@ import { CDP, dorm } from "./cdp.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const ARREL = join(AQUI, "..");
-const EXT = join(ARREL, "construit", "menja-galetes-chromium");
+const EXT = process.env.MG_EXT || join(ARREL, "construit", "menja-galetes-chromium");   // MG_EXT=<carpeta>: una altra còpia
 const WEB = "http://localhost:8775";
 const PORT = 9334;
 const resultats = [];
@@ -49,7 +49,7 @@ const nav = spawn(binari, ["--headless=new", "--disable-gpu", "--no-first-run", 
   ...(ambChrome ? ["--enable-unsafe-extension-debugging"] : [`--load-extension=${EXT}`]),
   `--user-data-dir=${perfil}`, `--remote-debugging-port=${PORT}`,
   "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
-  "--host-resolver-rules=MAP diari.test 127.0.0.1, MAP www.bancprova.test 127.0.0.1, MAP www.prova.gob.es 127.0.0.1, MAP botiga.test 127.0.0.1, MAP h.online-metrix.net 127.0.0.1, MAP revista.test 127.0.0.1, MAP amagat.test 127.0.0.1, MAP bucle.test 127.0.0.1, MAP static.hotjar.com 127.0.0.1, MAP us1.list-manage.com 127.0.0.1, MAP l.facebook.com 127.0.0.1, MAP vell.test 127.0.0.1, MAP premsa.test 127.0.0.1",
+  "--host-resolver-rules=MAP traductor.test 127.0.0.1, MAP repte.test 127.0.0.1, MAP challenges.cloudflare.com 127.0.0.1, MAP diari.test 127.0.0.1, MAP www.bancprova.test 127.0.0.1, MAP www.prova.gob.es 127.0.0.1, MAP botiga.test 127.0.0.1, MAP h.online-metrix.net 127.0.0.1, MAP revista.test 127.0.0.1, MAP amagat.test 127.0.0.1, MAP bucle.test 127.0.0.1, MAP static.hotjar.com 127.0.0.1, MAP us1.list-manage.com 127.0.0.1, MAP l.facebook.com 127.0.0.1, MAP vell.test 127.0.0.1, MAP premsa.test 127.0.0.1",
   "about:blank"], { stdio: "ignore" });
 
 let c;
@@ -399,6 +399,20 @@ try {
   await ves("http://premsa.test:8775/marc-anunci", 3000);
   const ra15 = JSON.parse(await alFons("JSON.stringify(cfg.realAuto)"));
   comprova("un anunci (un marc d'un altre web) amb contrasenya no treu la disfressa al web", !ra15.includes("premsa.test"), ra15.join(", "));
+  // La casella de Cloudflare (Turnstile) dins d'un web normal, com DeepL: el web, sense disfressa. (El Chromium
+  // va sempre per https a cloudflare.com i aquí la petició falla, però ja es veu que la pàgina la demana.)
+  await ves("http://traductor.test:8775/casella-cf", 4000);
+  const ra16 = JSON.parse(await alFons("JSON.stringify(cfg.realAuto)"));
+  comprova("casella de Cloudflare dins d'un web: el web passa a anar sense disfressa", ra16.includes("traductor.test"), ra16.join(", "));
+  const i16 = JSON.parse(await aPagina("document.getElementById('info').textContent"));
+  // (La primera càrrega era disfressada: si ara diu Linux, és que s'ha tornat a carregar.)
+  comprova("i es torna a carregar amb el navegador de debò", String(i16.platform).startsWith("Linux"), JSON.stringify(i16));
+  // La pàgina de verificació de Cloudflare (403 i «cf-mitigated: challenge»), com fwupd.org: continua disfressada.
+  await ves("http://repte.test:8775/repte-cf", 3000);
+  const ra16b = JSON.parse(await alFons("JSON.stringify(cfg.realAuto)"));
+  const i16b = JSON.parse(await aPagina("document.getElementById('info').textContent"));
+  comprova("pàgina de verificació de Cloudflare: continua disfressada, sense tornar-se a carregar",
+    !ra16b.includes("repte.test") && !String(i16b.platform).startsWith("Linux") && i16b.carrega === 1, JSON.stringify([ra16b, i16b]));
   await aPagina(`window.postMessage({ __menjaGaletes: 1, missatge: { tipus: "galeta", nom: "inventada", lloc: "premsa.test", original: "x", fals: "y" } }, "*")`);
   await dorm(500);
   const g15 = JSON.parse(await alFons(`chrome.tabs.query({}).then((ts) => { const t = ts.find((x) => (x.url || "").includes("premsa.test")); return JSON.stringify(((t && pestanyes.get(t.id)) || {}).galetes || []); })`));

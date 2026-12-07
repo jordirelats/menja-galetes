@@ -162,6 +162,16 @@ MG.ANTIFRAU = [
 // disfressa es trauria sola als webs que més la necessiten.)
 MG.esAntifrau = (host) => { const l = MG.lloc(host); return MG.ANTIFRAU.some((s) => l === s || l.endsWith("." + s)); };
 
+// La comprovació d'humà de Cloudflare (Turnstile). Quan un web normal la fa servir, el web passa a anar sense
+// disfressa, com amb els sistemes contra el frau: disfressat, Cloudflare no el deixava passar mai (DeepL,
+// 07/12/2026, amb una disfressa de Mac dins d'un Linux). La pàgina sencera de verificació de Cloudflare (la
+// resposta porta «cf-mitigated: challenge», com a fwupd.org) no: el permís que en surt va lligat al navegador
+// que hi veu, i amb la disfressa ja passa (0.9.2). Treure-la només al seu marc tampoc no serveix: hi veu dos
+// ordinadors alhora i s'encalla.
+MG.esCasellaCloudflare = (url) => /^https?:\/\/challenges\.cloudflare\.com(:\d+)?\//i.test(String(url || ""));
+MG.esPaginaVerificacioCloudflare = (capcaleres) => (capcaleres || []).some((h) =>
+  String(h.name).toLowerCase() === "cf-mitigated" && /challenge/i.test(String(h.value)));
+
 // Identificadors que viatgen dins dels enllaços (galetes que no són galetes): els clics
 // d'anuncis i de xarxes socials, i les campanyes.
 MG.PARAMS_SEGUIMENT = /^(fbclid|gclid|gbraid|wbraid|dclid|gclsrc|msclkid|yclid|twclid|ttclid|li_fat_id|igshid|igsh|epik|mc_eid|_hsenc|_hsmi|__hssc|__hstc|__hsfp|hsCtaTracking|mkt_tok|vero_id|oly_anon_id|oly_enc_id|rb_clickid|_openstat|s_cid|ef_id|irclickid|wickedid|srsltid|utm_[a-z_]+)$/i;

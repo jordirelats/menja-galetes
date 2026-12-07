@@ -21,6 +21,8 @@
 /gravador un gravador de sessió (static.hotjar.com) i un script normal, per comparar.
 /correu   un correu amb un espia (us1.list-manage.com) i una imatge normal.
 /l.php    a l.facebook.com: el comptador d'enllaços (si s'hi arriba, és que no l'ha saltat).
+/casella-cf  un web normal amb la casella de Cloudflare (Turnstile, de challenges.cloudflare.com).
+/repte-cf    la pàgina de verificació de Cloudflare (403, «cf-mitigated: challenge»), amb el seu marc.
 """
 import json
 import threading
@@ -133,6 +135,21 @@ AVIS_FORMULARI = """<!doctype html><html><head><meta charset="utf-8"></head><bod
 MARC_ANUNCI = """<!doctype html><html><head><meta charset="utf-8"></head><body><h1>Premsa</h1>
 <iframe src="http://amagat.test:8775/entrada" width="400" height="200"></iframe><pre id="info">...</pre>
 <script>document.getElementById('info').textContent = JSON.stringify({carrega: (sessionStorage.n = (Number(sessionStorage.n) || 0) + 1)});</script>
+</body></html>"""
+
+
+# El que diu la pàgina: el sistema (navigator.platform) i quantes vegades s'ha carregat.
+INFO_CARREGA = """<pre id="info">...</pre>
+<script>document.getElementById("info").textContent = JSON.stringify({platform: navigator.platform,
+  carrega: (sessionStorage.n = (Number(sessionStorage.n) || 0) + 1)});</script>"""
+
+CASELLA_CF = """<!doctype html><html><head><meta charset="utf-8"><title>Traductor</title></head><body>
+<h1>Un traductor amb la casella de Cloudflare</h1>""" + INFO_CARREGA + """
+<script src="http://challenges.cloudflare.com:8775/turnstile/v0/api.js"></script>
+</body></html>"""
+
+REPTE_CF = """<!doctype html><html><head><meta charset="utf-8"><title>Just a moment...</title></head><body>""" + INFO_CARREGA + """
+<iframe src="http://challenges.cloudflare.com:8775/cdn-cgi/challenge-platform/marc" width="300" height="80"></iframe>
 </body></html>"""
 
 
@@ -267,9 +284,11 @@ class Gestor(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def _envia(self, cos, tipus="text/html; charset=utf-8", galetes=(), cors=False):
+    def _envia(self, cos, tipus="text/html; charset=utf-8", galetes=(), cors=False, estat=200, capcaleres=()):
         dades = cos if isinstance(cos, bytes) else cos.encode()
-        self.send_response(200)
+        self.send_response(estat)
+        for nom, valor in capcaleres:
+            self.send_header(nom, valor)
         self.send_header("Content-Type", tipus)
         self.send_header("Cache-Control", "no-store")
         if cors:
@@ -299,6 +318,14 @@ class Gestor(BaseHTTPRequestHandler):
             self._envia(AVIS_FORMULARI)
         elif u.path == "/marc-anunci":
             self._envia(MARC_ANUNCI)
+        elif u.path == "/casella-cf":
+            self._envia(CASELLA_CF)
+        elif u.path == "/repte-cf":
+            self._envia(REPTE_CF, estat=403, capcaleres=[("cf-mitigated", "challenge")])
+        elif u.path == "/turnstile/v0/api.js":
+            self._envia("window.__turnstile = 1;", "text/javascript")
+        elif u.path == "/cdn-cgi/challenge-platform/marc":
+            self._envia("<!doctype html><p>Verifique que es un ser humano</p>")
         elif u.path == "/zona":
             self._envia(ZONA)
         elif u.path == "/marcs":
